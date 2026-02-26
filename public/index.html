@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fulcrum — Quiet Leverage</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Playfair+Display:wght@400;700&display=swap');
+
+  :root {
+    --ink: #0f0f0f;
+    --paper: #f5f3ef;
+    --mid: #8a8580;
+    --line: #d8d4cc;
+    --accent: #c8a84b;
+    --accent-dim: #f0e8d4;
+    --error: #c0392b;
+    --success: #2c7a4b;
+    --mono: 'DM Mono', 'Courier New', monospace;
+    --serif: 'Playfair Display', Georgia, serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--mono); font-size: 14px; line-height: 1.7; min-height: 100vh; }
+
+  .page { max-width: 860px; margin: 0 auto; padding: 48px 24px; }
+
+  header {
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 20px;
+    margin-bottom: 48px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .logo { font-family: var(--serif); font-size: 26px; letter-spacing: -0.5px; }
+  .logo span { font-family: var(--mono); font-size: 11px; font-weight: 300; color: var(--mid); letter-spacing: 2px; text-transform: uppercase; margin-left: 14px; }
+
+  .section-label { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--mid); margin-bottom: 12px; font-weight: 500; }
+
+  .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px; }
+  @media (max-width: 600px) { .input-grid { grid-template-columns: 1fr; } }
+
+  .field-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--mid); margin-bottom: 6px; }
+  input[type="text"] { width: 100%; background: transparent; border: 1px solid var(--line); padding: 10px 12px; font-family: var(--mono); font-size: 13px; color: var(--ink); outline: none; transition: border-color 0.15s; }
+  input[type="text"]:focus { border-color: var(--ink); }
+
+  /* ── Drop Zone ── */
+  .source-area { margin-bottom: 28px; }
+
+  .tab-row { display: flex; border-bottom: 1px solid var(--line); }
+  .tab-btn { padding: 8px 18px; font-family: var(--mono); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; color: var(--mid); margin-bottom: -1px; transition: all 0.15s; }
+  .tab-btn.active { color: var(--ink); border-bottom-color: var(--ink); }
+
+  /* ── YouTube Drop ── */
+  .yt-drop-area {
+    border: 2px dashed var(--line);
+    padding: 48px 32px;
+    text-align: center;
+    cursor: default;
+    transition: all 0.2s;
+    background: white;
+    position: relative;
+  }
+  .yt-drop-area.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .yt-drop-area.has-url {
+    border-style: solid;
+    border-color: var(--ink);
+  }
+
+  .yt-icon { font-size: 36px; display: block; margin-bottom: 12px; }
+  .yt-drop-label { font-family: var(--serif); font-size: 18px; margin-bottom: 8px; }
+  .yt-drop-sub { font-size: 12px; color: var(--mid); margin-bottom: 24px; line-height: 1.7; }
+
+  .yt-url-row { display: flex; gap: 0; max-width: 540px; margin: 0 auto; }
+  .yt-url-input {
+    flex: 1;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-right: none;
+    padding: 11px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink);
+    outline: none;
+  }
+  .yt-url-input:focus { border-color: var(--ink); }
+  .yt-url-input::placeholder { color: var(--mid); }
+
+  .yt-load-btn {
+    background: var(--ink);
+    color: var(--paper);
+    border: 1px solid var(--ink);
+    padding: 11px 20px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+  .yt-load-btn:hover { background: #333; }
+  .yt-load-btn:disabled { background: var(--mid); border-color: var(--mid); cursor: not-allowed; }
+
+  .yt-loaded-card {
+    display: none;
+    margin-top: 20px;
+    padding: 14px 16px;
+    background: var(--accent-dim);
+    border-left: 3px solid var(--accent);
+    text-align: left;
+  }
+  .yt-loaded-title { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .yt-loaded-stats { font-size: 11px; color: var(--mid); letter-spacing: 1px; }
+  .yt-loaded-clear { font-size: 11px; color: var(--mid); cursor: pointer; text-decoration: underline; float: right; }
+  .yt-loaded-clear:hover { color: var(--error); }
+
+  .yt-status-bar {
+    display: none;
+    font-size: 12px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--line);
+    color: var(--mid);
+    text-align: left;
+    margin-top: 16px;
+  }
+  .yt-status-bar.loading { border-left-color: var(--accent); color: var(--accent); }
+  .yt-status-bar.err { border-left-color: var(--error); color: var(--error); display: block; }
+  .yt-status-bar.show { display: block; }
+
+  /* ── Paste Panel ── */
+  textarea { width: 100%; background: transparent; border: 1px solid var(--line); border-top: none; padding: 16px; font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--ink); resize: vertical; min-height: 200px; outline: none; transition: border-color 0.15s; }
+  textarea:focus { border-color: var(--ink); }
+
+  .paste-hint { display: none; padding: 8px 14px; background: var(--accent-dim); border-left: 3px solid var(--accent); font-size: 12px; border: 1px solid var(--line); border-top: none; border-bottom: none; }
+
+  /* ── Upload ── */
+  .upload-zone { border: 1px dashed var(--line); border-top: none; padding: 40px 20px; text-align: center; cursor: pointer; transition: all 0.15s; }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: var(--ink); background: var(--accent-dim); }
+  .upload-zone .u-icon { font-size: 28px; margin-bottom: 10px; display: block; }
+  .upload-zone .u-hint { font-size: 11px; color: var(--mid); margin-top: 6px; }
+  .upload-zone .u-name { font-size: 12px; color: var(--success); margin-top: 8px; font-weight: 500; }
+
+  /* ── Generate Button ── */
+  .generate-btn { display: flex; align-items: center; gap: 12px; background: var(--ink); color: var(--paper); border: none; padding: 16px 32px; font-family: var(--mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: background 0.15s; width: 100%; justify-content: center; margin-top: 28px; }
+  .generate-btn:hover { background: #333; }
+  .generate-btn:disabled { background: var(--mid); cursor: not-allowed; }
+
+  /* ── Error ── */
+  .error-box { display: none; border-left: 3px solid var(--error); padding: 12px 16px; background: #fdf0f0; font-size: 12px; color: var(--error); margin: 20px 0; }
+
+  /* ── Progress ── */
+  .progress-wrap { display: none; margin: 28px 0; }
+  .progress-label { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--mid); margin-bottom: 10px; }
+  .progress-steps { display: flex; flex-direction: column; gap: 8px; }
+  .step-item { display: flex; align-items: center; gap: 12px; font-size: 12px; opacity: 0.4; transition: all 0.3s; }
+  .step-item.active { opacity: 1; color: var(--accent); }
+  .step-item.done { opacity: 0.7; }
+  .step-item.done .step-dot { background: var(--success); }
+  .step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mid); flex-shrink: 0; transition: all 0.3s; }
+  .step-item.active .step-dot { background: var(--accent); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 3px var(--accent-dim); } 50% { box-shadow: 0 0 0 6px var(--accent-dim); } }
+
+  /* ── Results ── */
+  .results { display: none; margin-top: 48px; }
+  .results-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 16px; margin-bottom: 28px; flex-wrap: wrap; gap: 16px; }
+  .results-title { font-family: var(--serif); font-size: 20px; }
+  .stats-row { display: flex; gap: 24px; flex-wrap: wrap; }
+  .stat { text-align: center; }
+  .stat-num { font-family: var(--serif); font-size: 22px; line-height: 1; display: block; }
+  .stat-lbl { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--mid); }
+  .download-btn { display: inline-flex; align-items: center; gap: 10px; background: var(--accent); color: var(--ink); border: none; padding: 14px 28px; font-family: var(--mono); font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; font-weight: 500; transition: background 0.15s; text-decoration: none; }
+  .download-btn:hover { background: #b8943a; }
+
+  /* ── Preview ── */
+  .preview-section { margin-top: 36px; }
+  .preview-tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .preview-tab { padding: 10px 20px; font-family: var(--mono); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; color: var(--mid); margin-bottom: -1px; transition: all 0.15s; }
+  .preview-tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+  .preview-pane { display: none; padding: 28px; border: 1px solid var(--line); border-top: none; background: white; font-size: 13px; line-height: 1.75; max-height: 500px; overflow-y: auto; }
+  .preview-pane.active { display: block; }
+  .preview-pane h1 { font-family: var(--serif); font-size: 20px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .preview-pane h2 { font-family: var(--serif); font-size: 15px; margin: 20px 0 8px; }
+  .preview-pane h3 { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--mid); margin: 16px 0 6px; }
+  .preview-pane ul { padding-left: 20px; }
+  .preview-pane li { margin-bottom: 4px; }
+  .preview-pane p { margin-bottom: 10px; }
+  .checklist-item { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 6px; padding: 4px 0; }
+  .checklist-item input[type="checkbox"] { margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; }
+
+  footer.app-footer { margin-top: 80px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 11px; color: var(--mid); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="logo">Fulcrum<span>Quiet Leverage</span></div>
+  </header>
+
+  <section id="input-section">
+    <div class="section-label">01 — Identify the Source</div>
+    <div class="input-grid">
+      <label>
+        <div class="field-label">Episode / Video Title (optional)</div>
+        <input type="text" id="episode-title" placeholder="e.g. How to Build a Second Brain" />
+      </label>
+      <label>
+        <div class="field-label">Creator / Host Name (optional)</div>
+        <input type="text" id="creator-name" placeholder="e.g. Ali Abdaal" />
+      </label>
+    </div>
+
+    <div class="section-label">02 — Add Your Transcript</div>
+    <div class="source-area">
+      <div class="tab-row">
+        <button class="tab-btn active" id="tab-youtube" onclick="switchTab('youtube')">▶ YouTube URL</button>
+        <button class="tab-btn" id="tab-paste" onclick="switchTab('paste')">Paste Text</button>
+        <button class="tab-btn" id="tab-upload" onclick="switchTab('upload')">Upload .txt</button>
+      </div>
+
+      <!-- YouTube Drop Panel (default) -->
+      <div id="panel-youtube">
+        <div class="yt-drop-area" id="yt-drop-area"
+          ondragover="ytDragOver(event)" ondragleave="ytDragLeave(event)" ondrop="ytDrop(event)">
+          <span class="yt-icon">▶</span>
+          <div class="yt-drop-label">Drop a YouTube URL here</div>
+          <div class="yt-drop-sub">or paste it below and click Load</div>
+          <div class="yt-url-row">
+            <input class="yt-url-input" id="yt-url" type="text" placeholder="https://youtube.com/watch?v=..." />
+            <button class="yt-load-btn" id="yt-load-btn" onclick="loadYouTube()">Load</button>
+          </div>
+          <div class="yt-status-bar" id="yt-status"></div>
+          <div class="yt-loaded-card" id="yt-loaded-card">
+            <span class="yt-loaded-clear" onclick="clearYouTube()">✕ clear</span>
+            <div class="yt-loaded-title" id="yt-loaded-title"></div>
+            <div class="yt-loaded-stats" id="yt-loaded-stats"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Paste Panel -->
+      <div id="panel-paste" style="display:none;">
+        <div class="paste-hint" id="paste-hint"></div>
+        <textarea id="transcript-text" rows="12"
+          placeholder="Paste your transcript here. Works with YouTube transcripts too — paste straight from YouTube and timestamps are removed automatically."
+          oninput="handlePasteInput()"></textarea>
+      </div>
+
+      <!-- Upload Panel -->
+      <div id="panel-upload" style="display:none;">
+        <div class="upload-zone" id="file-drop-zone"
+          onclick="document.getElementById('file-input').click()"
+          ondragover="fileDragOver(event)" ondragleave="fileDragLeave(event)" ondrop="fileDrop(event)">
+          <span class="u-icon">📄</span>
+          <div>Drop a .txt file here, or click to browse</div>
+          <div class="u-hint">Plain text files only · Max 2MB</div>
+          <div class="u-name" id="file-name-display"></div>
+        </div>
+        <input type="file" id="file-input" accept=".txt,text/plain" style="display:none" onchange="handleFileSelect(event)" />
+      </div>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+    <button class="generate-btn" id="generate-btn" onclick="startGeneration()">⚙ Generate Fulcrum Package</button>
+  </section>
+
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-label">Building your package…</div>
+    <div class="progress-steps">
+      <div class="step-item" id="step-1"><div class="step-dot"></div><span>Preprocessing transcript</span></div>
+      <div class="step-item" id="step-2"><div class="step-dot"></div><span>Extracting tools & steps</span></div>
+      <div class="step-item" id="step-3"><div class="step-dot"></div><span>Refining with AI</span></div>
+      <div class="step-item" id="step-4"><div class="step-dot"></div><span>Rendering documents</span></div>
+      <div class="step-item" id="step-5"><div class="step-dot"></div><span>Generating PDFs</span></div>
+      <div class="step-item" id="step-6"><div class="step-dot"></div><span>Packing ZIP</span></div>
+    </div>
+  </div>
+
+  <section class="results" id="results-section">
+    <div class="results-header">
+      <div class="results-title" id="results-title">Package Ready</div>
+      <div class="stats-row" id="stats-row"></div>
+    </div>
+    <a id="download-link" class="download-btn">↓ Download ZIP Package</a>
+    <div class="preview-section">
+      <div class="section-label" style="margin-top:28px;">Preview Documents</div>
+      <div class="preview-tabs">
+        <button class="preview-tab active" onclick="switchPreview(0)">Tool Stack</button>
+        <button class="preview-tab" onclick="switchPreview(1)">Checklist</button>
+        <button class="preview-tab" onclick="switchPreview(2)">Adaptation Prompt</button>
+      </div>
+      <div class="preview-pane active" id="preview-0"></div>
+      <div class="preview-pane" id="preview-1"></div>
+      <div class="preview-pane" id="preview-2"></div>
+    </div>
+  </section>
+
+  <footer class="app-footer">
+    <span>Fulcrum — turn transcripts into leverage</span>
+    <span>Nothing is stored. Everything is temporary.</span>
+  </footer>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────
+let ytTranscript = '';
+let ytTitle = '';
+let uploadedText = '';
+
+// ── Tab switching ──────────────────────────────────────────────
+function switchTab(tab) {
+  ['youtube','paste','upload'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+    document.getElementById(`panel-${t}`).style.display = t === tab ? 'block' : 'none';
+  });
+}
+
+function switchPreview(idx) {
+  document.querySelectorAll('.preview-tab').forEach((t,i) => t.classList.toggle('active', i===idx));
+  document.querySelectorAll('.preview-pane').forEach((p,i) => p.classList.toggle('active', i===idx));
+}
+
+// ── YouTube drag & drop ────────────────────────────────────────
+function ytDragOver(e) {
+  e.preventDefault();
+  // Check if dragged item looks like text/URL
+  document.getElementById('yt-drop-area').classList.add('drag-over');
+}
+function ytDragLeave(e) {
+  document.getElementById('yt-drop-area').classList.remove('drag-over');
+}
+async function ytDrop(e) {
+  e.preventDefault();
+  document.getElementById('yt-drop-area').classList.remove('drag-over');
+  let url = '';
+  if (e.dataTransfer.types.includes('text/uri-list')) {
+    url = e.dataTransfer.getData('text/uri-list');
+  }
+  if (!url && e.dataTransfer.types.includes('text/plain')) {
+    url = e.dataTransfer.getData('text/plain');
+  }
+  if (url && url.includes('youtube')) {
+    document.getElementById('yt-url').value = url.trim();
+    await loadYouTube();
+  } else {
+    setYTStatus('That doesn\'t look like a YouTube URL. Try pasting it directly.', 'err');
+  }
+}
+
+// ── YouTube Load ───────────────────────────────────────────────
+function setYTStatus(msg, cls = '') {
+  const el = document.getElementById('yt-status');
+  el.textContent = msg;
+  el.className = `yt-status-bar show${cls ? ' ' + cls : ''}`;
+}
+
+function clearYouTube() {
+  ytTranscript = '';
+  ytTitle = '';
+  document.getElementById('yt-url').value = '';
+  document.getElementById('yt-loaded-card').style.display = 'none';
+  document.getElementById('yt-drop-area').classList.remove('has-url');
+  document.getElementById('yt-status').className = 'yt-status-bar';
+  document.getElementById('yt-status').textContent = '';
+}
+
+async function loadYouTube() {
+  const url = document.getElementById('yt-url').value.trim();
+  if (!url) { setYTStatus('Please enter a YouTube URL.', 'err'); return; }
+
+  const btn = document.getElementById('yt-load-btn');
+  btn.disabled = true;
+  setYTStatus('⏳ Fetching transcript…', 'loading');
+  document.getElementById('yt-loaded-card').style.display = 'none';
+  ytTranscript = '';
+
+  try {
+    const resp = await fetch('/api/transcript', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Server error');
+
+    ytTranscript = data.transcript;
+    ytTitle = data.title || '';
+
+    // Auto-fill title
+    if (ytTitle && !document.getElementById('episode-title').value.trim()) {
+      document.getElementById('episode-title').value = ytTitle;
+    }
+
+    setYTStatus(`✓ Ready — ${data.words.toLocaleString()} words`, 'loading');
+    document.getElementById('yt-status').className = 'yt-status-bar show';
+    document.getElementById('yt-status').style.borderLeftColor = 'var(--success)';
+    document.getElementById('yt-status').style.color = 'var(--success)';
+
+    document.getElementById('yt-loaded-title').textContent = ytTitle || `Video loaded`;
+    document.getElementById('yt-loaded-stats').textContent = `${data.words.toLocaleString()} words · ~${Math.round(data.words / 130)} min video`;
+    document.getElementById('yt-loaded-card').style.display = 'block';
+    document.getElementById('yt-drop-area').classList.add('has-url');
+
+  } catch(err) {
+    setYTStatus(`✗ ${err.message}`, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Allow pressing Enter in URL field
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('yt-url').addEventListener('keydown', e => {
+    if (e.key === 'Enter') loadYouTube();
+  });
+});
+
+// ── Paste with auto-timestamp cleanup ─────────────────────────
+function handlePasteInput() {
+  const ta = document.getElementById('transcript-text');
+  const raw = ta.value;
+  const hint = document.getElementById('paste-hint');
+  const timestampLines = (raw.match(/^\d{1,2}:\d{2}(:\d{2})?$/gm) || []).length;
+  if (timestampLines >= 3) {
+    const lines = raw.split('\n');
+    let removed = 0;
+    const cleaned = lines.filter(l => {
+      if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(l.trim())) { removed++; return false; }
+      return l.trim();
+    });
+    ta.value = cleaned.join(' ').replace(/\s+/g,' ').trim();
+    hint.textContent = `YouTube transcript detected. ${removed} timestamps removed automatically. ✓`;
+    hint.style.display = 'block';
+    clearTimeout(window._hintTimer);
+    window._hintTimer = setTimeout(() => { hint.style.display = 'none'; }, 5000);
+  }
+}
+
+// ── File upload ────────────────────────────────────────────────
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { showError('File exceeds 2MB limit.'); return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    uploadedText = ev.target.result;
+    document.getElementById('file-name-display').textContent = `✓ ${file.name} (${uploadedText.split(/\s+/).length} words)`;
+  };
+  reader.readAsText(file);
+}
+function fileDragOver(e) { e.preventDefault(); document.getElementById('file-drop-zone').classList.add('drag-over'); }
+function fileDragLeave(e) { document.getElementById('file-drop-zone').classList.remove('drag-over'); }
+function fileDrop(e) {
+  e.preventDefault();
+  document.getElementById('file-drop-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  handleFileSelect({ target: { files: [file] } });
+}
+
+// ── Error ──────────────────────────────────────────────────────
+function showError(msg) {
+  const el = document.getElementById('error-box');
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 8000);
+}
+
+function setStep(n) {
+  for (let i = 1; i <= 6; i++) {
+    const el = document.getElementById(`step-${i}`);
+    el.classList.remove('active','done');
+    if (i < n) el.classList.add('done');
+    else if (i === n) el.classList.add('active');
+  }
+}
+
+// ── Generation ─────────────────────────────────────────────────
+async function startGeneration() {
+  // Get transcript from active tab
+  const ytVisible    = document.getElementById('panel-youtube').style.display !== 'none';
+  const pasteVisible = document.getElementById('panel-paste').style.display !== 'none';
+
+  let transcript = '';
+  if (ytVisible) {
+    transcript = ytTranscript;
+    if (!transcript) { showError('No YouTube transcript loaded yet. Paste a URL above and click Load.'); return; }
+  } else if (pasteVisible) {
+    transcript = document.getElementById('transcript-text').value.trim();
+  } else {
+    transcript = uploadedText.trim();
+  }
+
+  if (!transcript) { showError('Please add a transcript first.'); return; }
+  const wordCount = transcript.split(/\s+/).length;
+  if (wordCount < 80) { showError(`Transcript is too short (${wordCount} words). Need at least 80.`); return; }
+
+  const episodeTitle = document.getElementById('episode-title').value.trim();
+  const creatorName  = document.getElementById('creator-name').value.trim();
+
+  document.getElementById('generate-btn').disabled = true;
+  document.getElementById('error-box').style.display = 'none';
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('results-section').style.display = 'none';
+
+  // Animate progress steps while waiting (steps 1-5 are server-side)
+  let stepInterval = 1;
+  const stepTimer = setInterval(() => {
+    if (stepInterval <= 5) setStep(stepInterval++);
+  }, 3000);
+
+  try {
+    setStep(1);
+    const resp = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript, episodeTitle, creatorName }),
+    });
+
+    clearInterval(stepTimer);
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ error: 'Unknown server error' }));
+      throw new Error(err.error || `Server error ${resp.status}`);
+    }
+
+    setStep(6);
+
+    // Read stats from headers
+    const epTitle   = decodeURIComponent(resp.headers.get('X-Episode-Title') || '');
+    const toolCount = resp.headers.get('X-Tool-Count') || '?';
+    const listCount = resp.headers.get('X-Checklist-Count') || '?';
+    const words     = resp.headers.get('X-Word-Count') || wordCount;
+    const zipName   = resp.headers.get('X-Zip-Name') || 'Fulcrum_Package.zip';
+
+    // Create download link from blob
+    const blob = await resp.blob();
+    const url  = URL.createObjectURL(blob);
+    const dl   = document.getElementById('download-link');
+    dl.href = url;
+    dl.download = zipName;
+    dl.textContent = `↓ Download ${zipName}`;
+
+    document.getElementById('stats-row').innerHTML = `
+      <div class="stat"><span class="stat-num">${Number(words).toLocaleString()}</span><span class="stat-lbl">Words</span></div>
+      <div class="stat"><span class="stat-num">${toolCount}</span><span class="stat-lbl">Tools</span></div>
+      <div class="stat"><span class="stat-num">${listCount}</span><span class="stat-lbl">Checklist Items</span></div>
+    `;
+    document.getElementById('results-title').textContent = epTitle || 'Package Ready';
+    document.getElementById('progress-wrap').style.display = 'none';
+    document.getElementById('results-section').style.display = 'block';
+
+    // Fetch markdown previews separately
+    loadPreviews(transcript, episodeTitle, creatorName);
+
+  } catch(err) {
+    clearInterval(stepTimer);
+    document.getElementById('progress-wrap').style.display = 'none';
+    showError(err.message);
+    console.error(err);
+  } finally {
+    document.getElementById('generate-btn').disabled = false;
+  }
+}
+
+async function loadPreviews(transcript, episodeTitle, creatorName) {
+  // We already have the ZIP, just show placeholder previews
+  document.getElementById('preview-0').innerHTML = '<em style="color:var(--mid)">Open the downloaded ZIP to view the full documents.</em>';
+  document.getElementById('preview-1').innerHTML = '<em style="color:var(--mid)">Open the downloaded ZIP to view the full documents.</em>';
+  document.getElementById('preview-2').innerHTML = '<em style="color:var(--mid)">Open the downloaded ZIP to view the full documents.</em>';
+}
+</script>
+</body>
+</html>
